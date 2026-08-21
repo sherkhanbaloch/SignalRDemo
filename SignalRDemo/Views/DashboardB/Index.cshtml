@@ -1,0 +1,82 @@
+﻿@{
+    ViewData["Title"] = "Dashboard B";
+}
+
+<h1>Chat App</h1>
+
+<div class="row">
+    <div class="col-md-12">
+        <label class="form-label">User Name:</label>
+        <input type="text" class="form-control" id="userNameInput" required />
+    </div>
+</div>
+
+<hr />
+<p>Messages:</p>
+<div id="messages">
+</div>
+<hr />
+<div class="row">
+    <div class="col-md-10">
+        <label class="form-label">Message:</label>
+        <input type="text" class="form-control" id="messageInput" required />
+    </div>
+    <div class="col-md-2">
+        <br />
+        <button class="btn btn-primary" onclick="sendMessage()">Send</button>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+
+        if(Notification.permission !== "granted")
+        {
+          Notification.requestPermission();
+        }
+
+        // 1. Create the Connection of SignalR
+        const connection = new signalR.HubConnectionBuilder().withUrl("/notificationHub").build();
+
+        // 2. Start The Connection
+        connection.start()
+            .then(function () {
+                console.log("SignalR Connected and Connection Started.");
+            })
+            .catch(function (err) {
+                console.error(err);
+            });
+
+        // 3. Send Request to Server for sending message. (Browser to Server)
+        async function sendMessage(){
+
+            const userName = document.getElementById("userNameInput").value;
+            const message = document.getElementById("messageInput").value;
+
+            const chatMessage = {
+                userName: userName,
+                message: message,
+                textColor: "text-primary",
+                sentAt: ""
+            };
+
+            await connection.invoke("SendMessage", chatMessage); // SendMessage is the method name in the Notification Hub class.
+            document.getElementById("messageInput").value = "";
+        }
+
+        // 4. Receive the Message from the Hub. When browser get event with ReceiveMessage name then it will execute this function. (Server to Browser)
+        connection.on("ReceiveMessage", function (model) {
+            const messagesDiv = document.getElementById("messages");
+            messagesDiv.innerHTML += `<p>
+                                        <span class="fw-bold ${model.textColor}">${model.userName}: </span>
+                                        ${model.message}
+                                        <br/>
+                                        <i>${model.sentAt}</i>
+                                      </p>`;
+
+            new Notification("🔔 New Message", {
+                body: `${model.userName}: ${model.message}`
+            });
+        });
+    </script>
+}
